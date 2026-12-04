@@ -132,8 +132,6 @@
       .cand .tick { display: none; font-weight: 700; color: var(--brand); font-size: 0.85rem; margin-top: 4px; }
       .cand[aria-checked="true"] .tick { display: block; }
 
-      .wa-field { margin-top: 16px; }
-      .wa-field .opt { font-weight: 400; color: var(--ink-soft); font-size: 0.85rem; }
 
       .success { text-align: center; padding: 10px 0 4px; }
       .success .big {
@@ -209,10 +207,6 @@
           <p class="hint">Ketuk foto calon pilihanmu, lalu tekan tombol kirim di bawah. Pilihan tidak bisa diubah setelah terkirim.</p>
           <div class="cands" id="cand-list" role="radiogroup" aria-label="Daftar calon"></div>
 
-          <div class="wa-field">
-            <label class="field" for="wa-input">Nomor WhatsApp kamu <span class="opt">(opsional — buat tanda kamu sudah memilih di daftar pemilih)</span></label>
-            <input type="tel" id="wa-input" inputmode="tel" autocomplete="tel" placeholder="Contoh: 081234567890" />
-          </div>
 
           <div class="alert info" id="pick-note" hidden></div>
           <div class="alert error" id="pick-error" hidden></div>
@@ -447,7 +441,6 @@
         /* ---------- Langkah 3: kirim suara (dengan percobaan ulang bila konflik) ---------- */
         $("btn-yes-confirm").addEventListener("click", function () {
           var btn = $("btn-yes-confirm");
-          var wa = $("wa-input").value.trim();
           btn.disabled = true; btn.textContent = "Mengirim…";
           showError($("confirm-error"), "");
 
@@ -472,7 +465,6 @@
               next.usedHashes.push(myHash);
               var key = String(selectedId);
               next.votes[key] = (next.votes[key] || 0) + 1;
-              if (wa) next.voters[idx].waNumber = wa;
               return saveState(next).then(function () {
                 // Baca ulang untuk memastikan suara benar-benar tercatat.
                 return fetchState().then(function (check) {
@@ -555,11 +547,6 @@
               var lab = document.createElement("div");
               lab.className = "vlabel"; lab.textContent = v.label;
               info.appendChild(lab);
-              if (v.waNumber) {
-                var waEl = document.createElement("div");
-                waEl.className = "vwa"; waEl.textContent = "WA: " + v.waNumber;
-                info.appendChild(waEl);
-              }
               var badge = document.createElement("span");
               badge.className = "badge " + (done ? "done" : "wait");
               badge.textContent = done ? "Sudah memilih" : "Belum memilih";
