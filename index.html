@@ -108,6 +108,8 @@
       .btn:disabled { opacity: 0.55; cursor: wait; }
       .btn.ghost { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line); }
       .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+      #qr-reader { margin-top: 14px; border-radius: 10px; overflow: hidden; border: 1.5px solid var(--line); }
+      #qr-reader video { border-radius: 10px; }
 
       .alert { border-radius: 10px; padding: 12px 14px; font-size: 0.94rem; margin-top: 14px; }
       .alert.error { background: var(--danger-soft); color: var(--danger); }
@@ -192,12 +194,15 @@
         <!-- Langkah 1: masukkan token -->
         <div class="card" id="step-token">
           <h2>Masuk Bilik Suara</h2>
-          <p class="hint">Masukkan token (UUID) yang kamu terima dari panitia. Token hanya bisa dipakai satu kali.</p>
+          <p class="hint">Scan QR token kamu, atau ketik token (UUID) yang kamu terima dari panitia. Token hanya bisa dipakai satu kali.</p>
           <label class="field" for="token-input">Token kamu</label>
           <input type="text" id="token-input" autocomplete="off" autocapitalize="none" spellcheck="false"
                  placeholder="Contoh: 123e4567-e89b-12d3-a456-426614174000" />
-          <div style="height:12px"></div>
-          <button class="btn" id="btn-check">Periksa Token</button>
+          <div class="btn-row">
+            <button class="btn ghost" id="btn-scan" type="button">Scan QR Token</button>
+            <button class="btn" id="btn-check">Periksa Token</button>
+          </div>
+          <div id="qr-reader" hidden></div>
           <div class="alert error" id="token-error" hidden></div>
         </div>
 
@@ -265,6 +270,7 @@
       <footer>Suara tersimpan terpisah dari identitas pemilih — tidak ada yang bisa melihat siapa memilih siapa.</footer>
     </div>
 
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script>
       (function () {
         "use strict";
@@ -337,8 +343,8 @@
           $("panel-result").hidden = isVote;
           if (!isVote) renderResults();
         }
-        $("tab-vote").addEventListener("click", function () { switchTab("vote"); });
-        $("tab-result").addEventListener("click", function () { switchTab("result"); });
+        $("tab-vote").addEventListener("click", function () { stopQrUi(); switchTab("vote"); });
+        $("tab-result").addEventListener("click", function () { stopQrUi(); switchTab("result"); });
         $("btn-to-result").addEventListener("click", function () { switchTab("result"); });
         $("btn-refresh").addEventListener("click", function () { renderResults(true); });
 
@@ -348,6 +354,52 @@
             $(s).hidden = s !== id;
           });
         }
+
+        /* ---------- Scan QR token ---------- */
+        var qrScanner = null;
+        var qrScanning = false;
+        function stopQrScanner() {
+          if (!qrScanning) { return Promise.resolve(); }
+          qrScanning = false;
+          var s = qrScanner; qrScanner = null;
+          if (s) { return s.stop().then(function () { s.clear(); }).catch(function () {}); }
+          return Promise.resolve();
+        }
+        function stopQrUi() {
+          var box = $("qr-reader"); var btn = $("btn-scan");
+          stopQrScanner();
+          if (box) { box.hidden = true; }
+          if (btn) { btn.textContent = "Scan QR Token"; }
+        }
+        $("btn-scan").addEventListener("click", function () {
+          var box = $("qr-reader");
+          var btn = $("btn-scan");
+          if (qrScanning) { stopQrUi(); return; }
+          if (typeof Html5Qrcode === "undefined") {
+            showError($("token-error"), "Pustaka pemindai gagal dimuat. Periksa koneksi internet, lalu coba lagi — atau ketik token manual.");
+            return;
+          }
+          showError($("token-error"), "");
+          box.hidden = false;
+          btn.textContent = "Tutup Kamera";
+          qrScanner = new Html5Qrcode("qr-reader");
+          qrScanning = true;
+          qrScanner.start(
+            { facingMode: "environment" },
+            { fps: 10, qrbox: { width: 220, height: 220 } },
+            function (text) {
+              var code = (text || "").trim().toLowerCase();
+              stopQrUi();
+              $("token-input").value = code;
+              $("btn-check").click();
+            },
+            function () { /* frame tidak terbaca, abaikan */ }
+          ).catch(function () {
+            qrScanning = false; qrScanner = null;
+            box.hidden = true; btn.textContent = "Scan QR Token";
+            showError($("token-error"), "Kamera tidak bisa dibuka. Izinkan akses kamera di browser, atau ketik token manual.");
+          });
+        });
 
         $("btn-check").addEventListener("click", function () {
           var btn = $("btn-check");
