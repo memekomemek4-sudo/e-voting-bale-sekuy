@@ -116,20 +116,19 @@
       .alert.info { background: var(--brand-soft); color: var(--ink); }
       .alert[hidden] { display: none; }
 
-      .cands { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
-      @media (max-width: 380px) { .cands { grid-template-columns: 1fr; } }
+      .cands { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 6px; }
       .cand {
         border: 2px solid var(--line); border-radius: 14px; overflow: hidden;
         background: var(--surface); cursor: pointer; text-align: center; padding: 0;
         color: var(--ink); width: 100%;
       }
       .cand img { width: 100%; aspect-ratio: 4 / 4.4; object-fit: cover; object-position: top; display: block; }
-      .cand .body { padding: 10px 10px 14px; }
+      .cand .body { padding: 8px 6px 12px; }
       .cand .num {
         display: inline-block; background: var(--gold-soft); color: var(--gold);
-        font-weight: 800; font-size: 0.8rem; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px;
+        font-weight: 800; font-size: 1.7rem; line-height: 1.1; border-radius: 999px; padding: 4px 18px; margin-bottom: 6px;
       }
-      .cand .name { font-weight: 800; font-size: 1.02rem; line-height: 1.25; }
+      .cand .name { font-weight: 800; font-size: 0.95rem; line-height: 1.25; }
       .cand[aria-checked="true"] { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
       .cand .tick { display: none; font-weight: 700; color: var(--brand); font-size: 0.85rem; margin-top: 4px; }
       .cand[aria-checked="true"] .tick { display: block; }
@@ -454,7 +453,7 @@
             var body = document.createElement("div");
             body.className = "body";
             var num = document.createElement("span");
-            num.className = "num"; num.textContent = "NOMOR " + c.number;
+            num.className = "num"; num.textContent = String(c.number);
             var nm = document.createElement("div");
             nm.className = "name"; nm.textContent = c.name;
             var tick = document.createElement("div");
