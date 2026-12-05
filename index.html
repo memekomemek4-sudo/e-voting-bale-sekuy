@@ -369,18 +369,18 @@
           function startWith(constraint) {
             return qrScanner.start(constraint, qrConfig, onQrScan, onQrFail);
           }
-          /* Pilih kamera depan secara eksplisit dari daftar perangkat;
-             kalau tidak ketemu, minta kamera depan lewat facingMode. */
+          /* Pilih kamera belakang secara eksplisit dari daftar perangkat;
+             kalau tidak ketemu, minta kamera belakang lewat facingMode. */
           Html5Qrcode.getCameras().then(function (cams) {
-            var front = null;
+            var back = null;
             for (var i = 0; i < cams.length; i++) {
               var lb = (cams[i].label || "").toLowerCase();
-              if (lb.indexOf("front") !== -1 || lb.indexOf("depan") !== -1 || lb.indexOf("user") !== -1) { front = cams[i]; break; }
+              if (lb.indexOf("back") !== -1 || lb.indexOf("belakang") !== -1 || lb.indexOf("environment") !== -1) { back = cams[i]; break; }
             }
-            if (front) { return startWith(front.id); }
-            return startWith({ facingMode: "user" });
+            if (back) { return startWith(back.id); }
+            return startWith({ facingMode: "environment" });
           }).catch(function () {
-            return startWith({ facingMode: "user" });
+            return startWith({ facingMode: "environment" });
           }).then(function () {
             qrStarting = false; qrScanning = true;
           }).catch(function () {
