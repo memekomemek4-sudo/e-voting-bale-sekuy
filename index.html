@@ -369,16 +369,29 @@
           showError($("token-error"), "");
           qrStarting = true;
           qrScanner = new Html5Qrcode("qr-reader");
-          qrScanner.start(
-            { facingMode: "user" },
-            { fps: 10, qrbox: { width: 220, height: 220 } },
-            function (text) {
-              var code = (text || "").trim().toLowerCase();
-              stopQrScanner();
-              verifyToken(code);
-            },
-            function () { /* frame tidak terbaca, abaikan */ }
-          ).then(function () {
+          var qrConfig = { fps: 10, qrbox: { width: 220, height: 220 } };
+          function onQrScan(text) {
+            var code = (text || "").trim().toLowerCase();
+            stopQrScanner();
+            verifyToken(code);
+          }
+          function onQrFail() { /* frame tidak terbaca, abaikan */ }
+          function startWith(constraint) {
+            return qrScanner.start(constraint, qrConfig, onQrScan, onQrFail);
+          }
+          /* Pilih kamera depan secara eksplisit dari daftar perangkat;
+             kalau tidak ketemu, minta kamera depan lewat facingMode. */
+          Html5Qrcode.getCameras().then(function (cams) {
+            var front = null;
+            for (var i = 0; i < cams.length; i++) {
+              var lb = (cams[i].label || "").toLowerCase();
+              if (lb.indexOf("front") !== -1 || lb.indexOf("depan") !== -1 || lb.indexOf("user") !== -1) { front = cams[i]; break; }
+            }
+            if (front) { return startWith(front.id); }
+            return startWith({ facingMode: "user" });
+          }).catch(function () {
+            return startWith({ facingMode: "user" });
+          }).then(function () {
             qrStarting = false; qrScanning = true;
           }).catch(function () {
             qrStarting = false; qrScanning = false; qrScanner = null;
