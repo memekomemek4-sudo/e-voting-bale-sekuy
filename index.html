@@ -191,18 +191,11 @@
 
       <!-- ============ BILIK SUARA ============ -->
       <section id="panel-vote" role="tabpanel" aria-labelledby="tab-vote">
-        <!-- Langkah 1: masukkan token -->
+        <!-- Langkah 1: scan QR token -->
         <div class="card" id="step-token">
           <h2>Masuk Bilik Suara</h2>
-          <p class="hint">Scan QR token kamu, atau ketik token (UUID) yang kamu terima dari panitia. Token hanya bisa dipakai satu kali.</p>
-          <label class="field" for="token-input">Token kamu</label>
-          <input type="text" id="token-input" autocomplete="off" autocapitalize="none" spellcheck="false"
-                 placeholder="Contoh: 123e4567-e89b-12d3-a456-426614174000" />
-          <div class="btn-row">
-            <button class="btn ghost" id="btn-scan" type="button">Scan QR Token</button>
-            <button class="btn" id="btn-check">Periksa Token</button>
-          </div>
-          <div id="qr-reader" hidden></div>
+          <p class="hint" id="token-hint">Kamera menyala otomatis — arahkan ke QR token kamu. Token hanya bisa dipakai satu kali.</p>
+          <div id="qr-reader"></div>
           <div class="alert error" id="token-error" hidden></div>
         </div>
 
@@ -343,9 +336,9 @@
           $("panel-result").hidden = isVote;
           if (!isVote) renderResults();
         }
-        $("tab-vote").addEventListener("click", function () { stopQrUi(); switchTab("vote"); });
-        $("tab-result").addEventListener("click", function () { stopQrUi(); switchTab("result"); });
-        $("btn-to-result").addEventListener("click", function () { switchTab("result"); });
+        $("tab-vote").addEventListener("click", function () { switchTab("vote"); if (!$("step-token").hidden) { startQrScanner(); } });
+        $("tab-result").addEventListener("click", function () { stopQrScanner(); switchTab("result"); });
+        $("btn-to-result").addEventListener("click", function () { stopQrScanner(); switchTab("result"); });
         $("btn-refresh").addEventListener("click", function () { renderResults(true); });
 
         /* ---------- Langkah 1: periksa token ---------- */
@@ -355,62 +348,55 @@
           });
         }
 
-        /* ---------- Scan QR token ---------- */
+        /* ---------- Scan QR token (otomatis, tanpa ketik) ---------- */
         var qrScanner = null;
         var qrScanning = false;
+        var qrStarting = false;
         function stopQrScanner() {
-          if (!qrScanning) { return Promise.resolve(); }
-          qrScanning = false;
+          if (!qrScanning && !qrStarting) { return Promise.resolve(); }
+          qrScanning = false; qrStarting = false;
           var s = qrScanner; qrScanner = null;
           if (s) { return s.stop().then(function () { s.clear(); }).catch(function () {}); }
           return Promise.resolve();
         }
-        function stopQrUi() {
-          var box = $("qr-reader"); var btn = $("btn-scan");
-          stopQrScanner();
-          if (box) { box.hidden = true; }
-          if (btn) { btn.textContent = "Scan QR Token"; }
-        }
-        $("btn-scan").addEventListener("click", function () {
-          var box = $("qr-reader");
-          var btn = $("btn-scan");
-          if (qrScanning) { stopQrUi(); return; }
+        function startQrScanner() {
+          if (qrScanning || qrStarting) { return; }
+          if ($("step-token").hidden || $("panel-vote").hidden) { return; }
           if (typeof Html5Qrcode === "undefined") {
-            showError($("token-error"), "Pustaka pemindai gagal dimuat. Periksa koneksi internet, lalu coba lagi — atau ketik token manual.");
+            showError($("token-error"), "Pustaka pemindai gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman ini.");
             return;
           }
           showError($("token-error"), "");
-          box.hidden = false;
-          btn.textContent = "Tutup Kamera";
+          qrStarting = true;
           qrScanner = new Html5Qrcode("qr-reader");
-          qrScanning = true;
           qrScanner.start(
             { facingMode: "environment" },
             { fps: 10, qrbox: { width: 220, height: 220 } },
             function (text) {
               var code = (text || "").trim().toLowerCase();
-              stopQrUi();
-              $("token-input").value = code;
-              $("btn-check").click();
+              stopQrScanner();
+              verifyToken(code);
             },
             function () { /* frame tidak terbaca, abaikan */ }
-          ).catch(function () {
-            qrScanning = false; qrScanner = null;
-            box.hidden = true; btn.textContent = "Scan QR Token";
-            showError($("token-error"), "Kamera tidak bisa dibuka. Izinkan akses kamera di browser, atau ketik token manual.");
+          ).then(function () {
+            qrStarting = false; qrScanning = true;
+          }).catch(function () {
+            qrStarting = false; qrScanning = false; qrScanner = null;
+            if (!$("step-token").hidden && !$("panel-vote").hidden) {
+              showError($("token-error"), "Kamera tidak bisa dibuka. Izinkan akses kamera di browser ini, lalu muat ulang halaman. Kalau tetap tidak bisa, buka link ini di Chrome HP.");
+            }
           });
-        });
+        }
 
-        $("btn-check").addEventListener("click", function () {
-          var btn = $("btn-check");
-          var raw = $("token-input").value.trim().toLowerCase();
+        /* ---------- Periksa token hasil scan ---------- */
+        function verifyToken(raw) {
           showError($("token-error"), "");
-          if (!raw) { showError($("token-error"), "Tokennya belum diisi. Masukkan token yang kamu terima dari panitia dulu ya."); return; }
+          if (!raw) { startQrScanner(); return; }
           if (!window.crypto || !crypto.subtle) {
             showError($("token-error"), "Browser ini tidak mendukung pemeriksaan token. Coba buka link ini di Chrome atau browser HP terbaru.");
             return;
           }
-          btn.disabled = true; btn.textContent = "Memeriksa…";
+          $("token-hint").textContent = "Token terbaca, memeriksa…";
           sha256Hex(raw).then(function (hash) {
             return fetchState().then(function (st) {
               var idx = -1;
@@ -418,7 +404,9 @@
                 if (st.voters[i].tokenHash === hash) { idx = i; break; }
               }
               if (idx === -1) {
-                showError($("token-error"), "Token tidak dikenal. Periksa lagi ejaan tokennya, atau tanya panitia.");
+                showError($("token-error"), "Token tidak dikenal. Pastikan QR yang di-scan adalah QR token kamu.");
+                $("token-hint").textContent = "Kamera menyala otomatis — arahkan ke QR token kamu. Token hanya bisa dipakai satu kali.";
+                startQrScanner();
                 return;
               }
               if (st.usedHashes.indexOf(hash) !== -1) {
@@ -430,11 +418,11 @@
               showStep("step-pick");
             });
           }).catch(function () {
-            showError($("token-error"), "Gagal terhubung ke server. Periksa koneksi internet kamu, lalu coba lagi.");
-          }).then(function () {
-            btn.disabled = false; btn.textContent = "Periksa Token";
+            showError($("token-error"), "Gagal terhubung ke server. Periksa koneksi internet kamu, lalu scan lagi.");
+            $("token-hint").textContent = "Kamera menyala otomatis — arahkan ke QR token kamu. Token hanya bisa dipakai satu kali.";
+            startQrScanner();
           });
-        });
+        }
 
         /* ---------- Langkah 2: pilih calon ---------- */
         function buildCandidates(st) {
@@ -475,7 +463,9 @@
 
         $("btn-back").addEventListener("click", function () {
           myHash = null; myVoterIndex = -1; selectedId = null;
+          $("token-hint").textContent = "Kamera menyala otomatis — arahkan ke QR token kamu. Token hanya bisa dipakai satu kali.";
           showStep("step-token");
+          startQrScanner();
         });
 
         $("btn-send").addEventListener("click", function () {
@@ -611,6 +601,9 @@
             vbody.innerHTML = '<div class="alert error">Gagal memuat daftar pemilih.</div>';
           });
         }
+
+        /* Kamera nyala otomatis saat halaman dibuka */
+        startQrScanner();
       })();
     </script>
   </body>
