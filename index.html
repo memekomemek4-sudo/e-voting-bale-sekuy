@@ -132,6 +132,21 @@
       .cand[aria-checked="true"] { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
       .cand .tick { display: none; font-weight: 700; color: var(--brand); font-size: 0.85rem; margin-top: 4px; }
       .cand[aria-checked="true"] .tick { display: block; }
+      .cand .pick-cta {
+        display: none; width: 100%; margin-top: 8px; padding: 10px 4px;
+        background: var(--brand); color: #fff; font-weight: 800; font-size: 0.85rem;
+        border: none; border-radius: 10px; cursor: pointer;
+      }
+      .cand .pick-cta.show { display: block; }
+      .cand .pick-actions { display: none; gap: 6px; margin-top: 8px; }
+      .cand .pick-actions.show { display: grid; grid-template-columns: 1fr 1fr; }
+      .cand .pick-yes, .cand .pick-no {
+        padding: 10px 2px; font-weight: 800; font-size: 0.95rem; color: #fff;
+        border: none; border-radius: 10px; cursor: pointer;
+      }
+      .cand .pick-yes { background: #2563eb; }
+      .cand .pick-no { background: #dc2626; }
+      .alert.ok { background: var(--ok-soft); color: var(--ok); }
 
 
       .success { text-align: center; padding: 10px 0 4px; }
@@ -201,7 +216,7 @@
         <!-- Langkah 2: pilih calon -->
         <div class="card" id="step-pick" hidden>
           <h2>Pilih Calon Kepala Desa</h2>
-          <p class="hint">Ketuk foto calon pilihanmu, lalu tekan tombol kirim di bawah. Pilihan tidak bisa diubah setelah terkirim.</p>
+          <p class="hint">Ketuk foto calon pilihanmu, lalu tekan PILIH KANDIDAT INI di bawah fotonya.</p>
           <div class="cands" id="cand-list" role="radiogroup" aria-label="Daftar calon"></div>
 
 
@@ -210,31 +225,6 @@
 
           <div class="btn-row">
             <button class="btn ghost" id="btn-back">Ganti Token</button>
-            <button class="btn" id="btn-send" disabled>Kirim Suara</button>
-          </div>
-        </div>
-
-        <!-- Langkah 3: konfirmasi -->
-        <div class="card" id="step-confirm" hidden>
-          <h2>Konfirmasi Pilihan</h2>
-          <p class="hint" id="confirm-text"></p>
-          <div class="alert error" id="confirm-error" hidden></div>
-          <div class="btn-row">
-            <button class="btn ghost" id="btn-cancel-confirm">Kembali</button>
-            <button class="btn" id="btn-yes-confirm">Ya, Kirim Suara Saya</button>
-          </div>
-        </div>
-
-        <!-- Sukses -->
-        <div class="card" id="step-done" hidden>
-          <div class="success">
-            <div class="big" aria-hidden="true">
-              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-            </div>
-            <h2>Suara Terkirim!</h2>
-            <p class="hint" style="margin-bottom:4px">Terima kasih sudah memilih. Token kamu sudah tidak bisa dipakai lagi, dan pilihanmu tetap rahasia.</p>
-            <div style="height:10px"></div>
-            <button class="btn ghost" id="btn-to-result">Lihat Hasil Sementara</button>
           </div>
         </div>
       </section>
@@ -243,6 +233,7 @@
       <section id="panel-result" role="tabpanel" aria-labelledby="tab-result" hidden>
         <div class="card">
           <h2>Hasil Sementara</h2>
+          <div class="alert ok" id="vote-success" hidden>Suara kamu sudah terkirim. Terima kasih sudah memilih.</div>
           <div id="result-body">
             <p class="loading">Memuat hasil…</p>
           </div>
@@ -337,12 +328,11 @@
         }
         $("tab-vote").addEventListener("click", function () { switchTab("vote"); if (!$("step-token").hidden) { startQrScanner(); } });
         $("tab-result").addEventListener("click", function () { stopQrScanner(); switchTab("result"); });
-        $("btn-to-result").addEventListener("click", function () { stopQrScanner(); switchTab("result"); });
         $("btn-refresh").addEventListener("click", function () { renderResults(true); });
 
         /* ---------- Langkah 1: periksa token ---------- */
         function showStep(id) {
-          ["step-token", "step-pick", "step-confirm", "step-done"].forEach(function (s) {
+          ["step-token", "step-pick"].forEach(function (s) {
             $(s).hidden = s !== id;
           });
         }
@@ -361,6 +351,7 @@
         function startQrScanner() {
           if (qrScanning || qrStarting) { return; }
           if ($("step-token").hidden || $("panel-vote").hidden) { return; }
+          $("vote-success").hidden = true;
           if (typeof Html5Qrcode === "undefined") {
             showError($("token-error"), "Pustaka pemindai gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman ini.");
             return;
@@ -441,11 +432,11 @@
           var box = $("cand-list");
           box.innerHTML = "";
           st.candidates.forEach(function (c) {
-            var b = document.createElement("button");
-            b.type = "button";
+            var b = document.createElement("div");
             b.className = "cand";
             b.setAttribute("role", "radio");
             b.setAttribute("aria-checked", "false");
+            b.setAttribute("tabindex", "0");
             b.setAttribute("aria-label", "Calon nomor " + c.number + ": " + c.name);
             var img = document.createElement("img");
             img.src = CAND_PHOTO[String(c.id)] || "";
@@ -458,19 +449,51 @@
             nm.className = "name"; nm.textContent = c.name;
             var tick = document.createElement("div");
             tick.className = "tick"; tick.textContent = "✓ Terpilih";
+            var cta = document.createElement("button");
+            cta.type = "button"; cta.className = "pick-cta"; cta.textContent = "PILIH KANDIDAT INI";
+            var actions = document.createElement("div");
+            actions.className = "pick-actions";
+            var yes = document.createElement("button");
+            yes.type = "button"; yes.className = "pick-yes"; yes.textContent = "PILIH";
+            var no = document.createElement("button");
+            no.type = "button"; no.className = "pick-no"; no.textContent = "ULANGI";
+            actions.appendChild(yes); actions.appendChild(no);
             body.appendChild(num); body.appendChild(nm); body.appendChild(tick);
+            body.appendChild(cta); body.appendChild(actions);
             b.appendChild(img); b.appendChild(body);
-            b.addEventListener("click", function () {
+            function selectCard() {
               selectedId = c.id;
               var all = box.querySelectorAll(".cand");
-              for (var i = 0; i < all.length; i++) all[i].setAttribute("aria-checked", "false");
+              for (var i = 0; i < all.length; i++) {
+                all[i].setAttribute("aria-checked", "false");
+                all[i].querySelector(".pick-cta").classList.remove("show");
+                all[i].querySelector(".pick-actions").classList.remove("show");
+              }
               b.setAttribute("aria-checked", "true");
-              $("btn-send").disabled = false;
+              cta.classList.add("show");
               showError($("pick-error"), "");
+            }
+            b.addEventListener("click", selectCard);
+            b.addEventListener("keydown", function (e) {
+              if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectCard(); }
+            });
+            cta.addEventListener("click", function (e) {
+              e.stopPropagation();
+              cta.classList.remove("show");
+              actions.classList.add("show");
+            });
+            no.addEventListener("click", function (e) {
+              e.stopPropagation();
+              actions.classList.remove("show");
+              b.setAttribute("aria-checked", "false");
+              selectedId = null;
+            });
+            yes.addEventListener("click", function (e) {
+              e.stopPropagation();
+              submitVote(yes);
             });
             box.appendChild(b);
           });
-          $("btn-send").disabled = true;
         }
 
         $("btn-back").addEventListener("click", function () {
@@ -480,31 +503,21 @@
           startQrScanner();
         });
 
-        $("btn-send").addEventListener("click", function () {
-          if (selectedId === null) { showError($("pick-error"), "Pilih dulu salah satu calon dengan mengetuk fotonya."); return; }
-          var cand = null;
-          state.candidates.forEach(function (c) { if (c.id === selectedId) cand = c; });
-          if (!cand) return;
-          $("confirm-text").textContent = "Kamu memilih calon nomor " + cand.number + ": " + cand.name + ". Setelah terkirim, pilihan tidak bisa diubah dan token kamu tidak bisa dipakai lagi. Lanjutkan?";
-          showError($("confirm-error"), "");
-          showStep("step-confirm");
-        });
-
-        $("btn-cancel-confirm").addEventListener("click", function () { showStep("step-pick"); });
-
         /* ---------- Langkah 3: kirim suara (dengan percobaan ulang bila konflik) ---------- */
-        $("btn-yes-confirm").addEventListener("click", function () {
-          var btn = $("btn-yes-confirm");
+        function submitVote(btn) {
+          if (selectedId === null || !myHash) return;
           btn.disabled = true; btn.textContent = "Mengirim…";
-          showError($("confirm-error"), "");
+          showError($("pick-error"), "");
 
           var attempt = 0;
           function tryOnce() {
             attempt++;
             return fetchState().then(function (fresh) {
               if (fresh.usedHashes.indexOf(myHash) !== -1) {
-                showError($("confirm-error"), "Token ini sudah dipakai memilih. Suara kamu tidak terkirim dua kali.");
+                showError($("pick-error"), "Token ini sudah dipakai memilih. Suara kamu tidak terkirim dua kali.");
+                myHash = null; myVoterIndex = -1; selectedId = null;
                 showStep("step-token");
+                startQrScanner();
                 throw "used";
               }
               var idx = -1;
@@ -512,7 +525,10 @@
                 if (fresh.voters[i].tokenHash === myHash) { idx = i; break; }
               }
               if (idx === -1) {
-                showError($("confirm-error"), "Token tidak dikenal lagi. Suara tidak terkirim — tanya panitia ya.");
+                showError($("pick-error"), "Token tidak dikenal lagi. Suara tidak terkirim — tanya panitia ya.");
+                myHash = null; myVoterIndex = -1; selectedId = null;
+                showStep("step-token");
+                startQrScanner();
                 throw "unknown";
               }
               var next = JSON.parse(JSON.stringify(fresh));
@@ -524,23 +540,27 @@
                 return fetchState().then(function (check) {
                   if (check.usedHashes.indexOf(myHash) !== -1) {
                     state = check;
-                    showStep("step-done");
+                    myHash = null; myVoterIndex = -1; selectedId = null;
+                    showStep("step-token");
+                    $("vote-success").hidden = false;
+                    stopQrScanner();
+                    switchTab("result");
                     return;
                   }
                   if (attempt < 5) return tryOnce();
-                  showError($("confirm-error"), "Suara belum terkonfirmasi tersimpan. Jangan tutup halaman ini — coba kirim lagi.");
+                  showError($("pick-error"), "Suara belum terkonfirmasi tersimpan. Jangan tutup halaman ini — coba kirim lagi.");
                 });
               });
             }).catch(function (e) {
               if (e === "used" || e === "unknown") return;
               if (attempt < 5) return tryOnce();
-              showError($("confirm-error"), "Gagal mengirim suara. Periksa koneksi internet kamu, lalu coba lagi.");
+              showError($("pick-error"), "Gagal mengirim suara. Periksa koneksi internet kamu, lalu coba lagi.");
             });
           }
           tryOnce().then(function () {
-            btn.disabled = false; btn.textContent = "Ya, Kirim Suara Saya";
+            btn.disabled = false; btn.textContent = "PILIH";
           });
-        });
+        }
 
         /* ---------- Tab Hasil ---------- */
         function renderResults(manual) {
